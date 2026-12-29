@@ -1,6 +1,27 @@
 name: Build ZMK firmware
-on: [push, pull_request, workflow_dispatch]
+on:
+  push:
+    paths:
+      - 'boards/**'
+      - 'config/**'
+      - 'drivers/**'
+      - 'zephyr/**'
+      - 'build.yaml'
+      - 'CMakeLists.txt'
+      - 'Kconfig'
+      - '.github/workflows/build.yml'
+  pull_request:
+    paths:
+      - 'boards/**'
+      - 'config/**'
+      - 'drivers/**'
+      - 'zephyr/**'
+      - 'build.yaml'
+      - 'CMakeLists.txt'
+      - 'Kconfig'
+      - '.github/workflows/build.yml'
+  workflow_dispatch:
 
 jobs:
   build:
-    uses: zmkfirmware/zmk/.github/workflows/build-user-config.yml@9917e2f1371d5bb051bf8eb782c1297db41d742b  # main @ 2026-05-22
+    uses: zmkfirmware/zmk/.github/workflows/build-user-config.yml@603bc3c75759ae59ead26d7e772f91157833a2e8  # main @ 2026-12-06

@@ -9,11 +9,6 @@
 #include <math.h>
 #include <stdlib.h>
 
-int random0to100()
-{
-    return rand() % 101; // 0 to 100
-}
-
 LOG_MODULE_DECLARE(zmk, CONFIG_ZMK_LOG_LEVEL);
 
 #if CONFIG_DONGLE_SCREEN_MIN_BRIGHTNESS > CONFIG_DONGLE_SCREEN_MAX_BRIGHTNESS
@@ -49,7 +44,10 @@ LOG_MODULE_DECLARE(zmk, CONFIG_ZMK_LOG_LEVEL);
 static const struct device *pwm_leds_dev = DEVICE_DT_GET_ONE(pwm_leds);
 #define DISP_BL DT_NODE_CHILD_IDX(DT_NODELABEL(disp_bl))
 
-static int64_t last_activity = 0;
+// uptime ms, shared between key-listener context (writer) and idle thread (reader):
+// int64 is not atomic on Cortex-M4, so use atomic_t. shortcut: 32-bit ms wraps after
+// ~24.8 days of uptime; revisit with a 64-bit seqlock if the dongle ever runs that long.
+static atomic_t last_activity;
 static uint8_t max_brightness = CONFIG_DONGLE_SCREEN_MAX_BRIGHTNESS;
 static uint8_t min_brightness = CONFIG_DONGLE_SCREEN_MIN_BRIGHTNESS;
 static int8_t current_brightness = CONFIG_DONGLE_SCREEN_DEFAULT_BRIGHTNESS;
@@ -294,13 +292,11 @@ static void fade_to_brightness(uint8_t from, uint8_t to)
     k_msgq_put(&fade_msgq, &req, K_NO_WAIT); // Submit the new fade request without blocking
 }
 
-void set_screen_brightness(uint8_t value, bool ambient)
+void set_screen_brightness(uint8_t value, bool ambient, uint8_t fade_from)
 {
     struct brightness_result result = calculate_brightness_with_bounds(value, brightness_modifier, ambient);
 
-    uint8_t current_effective = clamp_brightness(current_brightness + brightness_modifier);
-
-    fade_to_brightness(current_effective, result.effective_brightness);
+    fade_to_brightness(fade_from, result.effective_brightness);
     current_brightness = result.adjusted_brightness;
 }
 
@@ -352,7 +348,7 @@ void screen_idle_thread(void)
         if (screen_on || (!screen_on && off_through_modifier))
         {
             int64_t now = k_uptime_get();
-            int64_t elapsed = now - last_activity;
+            int64_t elapsed = now - (int64_t)atomic_get(&last_activity);
             int64_t remaining = SCREEN_IDLE_TIMEOUT_MS - elapsed;
 
             if (remaining <= 0)
@@ -387,7 +383,7 @@ void brightness_wake_screen_on_reconnect(void)
         screen_set_on(true);
 
         // Reset idle timer
-        last_activity = k_uptime_get();
+        atomic_set(&last_activity, (int32_t)k_uptime_get());
 
         k_wakeup(screen_idle_tid);
     }
@@ -411,9 +407,11 @@ static void increase_brightness(void)
 
     if (safe_increase > 0)
     {
+        // Capture pre-change effective brightness so the fade starts from the current level
+        uint8_t fade_from = clamp_brightness(current_brightness + brightness_modifier);
         brightness_modifier += safe_increase;
         LOG_DBG("Brightness modifier increased by %d to %d", safe_increase, brightness_modifier);
-        set_screen_brightness(current_brightness, false);
+        set_screen_brightness(current_brightness, false, fade_from);
 
         // Check if we should turn screen on
         if (should_screen_turn_on(current_brightness, brightness_modifier) && off_through_modifier)
@@ -436,9 +434,11 @@ static void decrease_brightness(void)
 
     if (safe_decrease < 0)
     {                                         // safe_decrease will be negative for decreases
+        // Capture pre-change effective brightness so the fade starts from the current level
+        uint8_t fade_from = clamp_brightness(current_brightness + brightness_modifier);
         brightness_modifier += safe_decrease; // Adding a negative value decreases
         LOG_DBG("Brightness modifier decreased by %d to %d", -safe_decrease, brightness_modifier);
-        set_screen_brightness(current_brightness, false);
+        set_screen_brightness(current_brightness, false, fade_from);
 
         // Check if we should turn screen off
         if (should_screen_turn_off(current_brightness, brightness_modifier))
@@ -500,7 +500,7 @@ static int key_listener(const zmk_event_t *eh)
     }
 
 #if CONFIG_DONGLE_SCREEN_IDLE_TIMEOUT_S > 0
-    last_activity = k_uptime_get();
+    atomic_set(&last_activity, (int32_t)k_uptime_get());
     if (!screen_on && !off_through_modifier)
     {
         screen_set_on(true);
@@ -523,6 +523,13 @@ ZMK_SUBSCRIPTION(screen_idle, zmk_layer_state_changed);
 #endif
 
 #if IS_ENABLED(CONFIG_DONGLE_SCREEN_AMBIENT_LIGHT)
+
+#if CONFIG_DONGLE_SCREEN_AMBIENT_LIGHT_TEST
+int random0to100()
+{
+    return rand() % 101; // 0 to 100
+}
+#endif
 
 #define AMBIENT_LIGHT_SENSOR_NODE DT_INST(0, avago_apds9960)
 static const struct device *ambient_sensor = DEVICE_DT_GET(AMBIENT_LIGHT_SENSOR_NODE);
@@ -598,7 +605,7 @@ static void ambient_light_thread(void)
 
                     if (screen_on)
                     {
-                        set_screen_brightness(new_brightness, true);
+                        set_screen_brightness(new_brightness, true, clamp_brightness(current_brightness + brightness_modifier));
                     }
                     else
                     {
@@ -624,8 +631,8 @@ K_THREAD_DEFINE(ambient_light_tid, 512, ambient_light_thread, NULL, NULL, NULL, 
 
 static int init_fixed_brightness(void)
 {
-    set_screen_brightness(current_brightness, false);
-    last_activity = k_uptime_get();
+    set_screen_brightness(current_brightness, false, clamp_brightness(current_brightness + brightness_modifier));
+    atomic_set(&last_activity, (int32_t)k_uptime_get());
 #if CONFIG_DONGLE_SCREEN_IDLE_TIMEOUT_S > 0
     // Wake up the idle thread at boot
     k_wakeup(screen_idle_tid);

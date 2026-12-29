@@ -2,7 +2,7 @@
 
 Personal ZMK firmware for the [TOTEM](https://github.com/GEIGEIGEIST/TOTEM) — a 38-key column-staggered wireless split keyboard using three [Seeed XIAO nRF52840](https://wiki.seeedstudio.com/XIAO-nRF52840/) microcontrollers: left half, right half, and a dedicated USB dongle with a ST7789V status display.
 
-**This repo is for the dongle setup**: both keyboard halves connect wirelessly as BLE peripherals to the dongle, which plugs into your computer via USB and serves as the USB HID + ZMK Studio endpoint. The dongle displays live status (layer, modifiers, WPM, output, battery) on a small screen.
+**This repo is for the dongle setup**: both keyboard halves connect wirelessly as BLE peripherals to the dongle, which plugs into your computer via USB and serves as the USB HID + ZMK Studio endpoint. The dongle displays live status (modifiers, WPM, output, battery) on a small screen.
 
 > [!TIP]
 > No dongle? See [zmk-studio-totem](https://github.com/Tyler-Reagan/zmk-studio-totem) — the simpler two-piece setup with the left half as USB central and ZMK Studio via USB.
@@ -17,7 +17,7 @@ Personal ZMK firmware for the [TOTEM](https://github.com/GEIGEIGEIST/TOTEM) — 
 | Right half | `totem_right` | BLE peripheral — sends key events to dongle |
 | Dongle | `totem_dongle` | USB central — HID + ZMK Studio + ST7789V display |
 
-The dongle display shows: output mode (USB/BLE), active layer, active modifiers, WPM, and battery levels for both halves.
+The dongle display shows: output mode (USB/BLE), active modifiers, WPM, and battery levels for both halves.
 
 ---
 
@@ -161,14 +161,14 @@ Studio locking is disabled — no unlock sequence required. Studio changes persi
 The screen runs on the bundled `dongle_screen` Zephyr module. It displays:
 
 - **Output** — USB/BLE mode. USB is white when active, red when powered but not connected. BLE profiles show green (connected), blue (bonded), or white (free).
-- **Layer** — currently active keymap layer.
+- **Layer** — currently active keymap layer. Disabled by default (`CONFIG_DONGLE_SCREEN_LAYER_ACTIVE=n` in `boards/shields/dongle_screen/dongle_screen.conf`); set it to `y` in `config/totem_dongle.conf` to re-enable.
 - **Modifiers** — live modifier key state (Shift, Ctrl, Alt, GUI).
 - **WPM** — real-time words-per-minute.
 - **Battery** — battery level for each keyboard half.
 
 ### Screen configuration
 
-User preferences live in [`boards/shields/totem/totem_dongle.conf`](boards/shields/totem/totem_dongle.conf):
+Screen preferences live in [`config/totem_dongle.conf`](config/totem_dongle.conf), the file that wins. ZMK appends `config/<shield>.conf` **after** the shield-directory `.conf` files, so it overrides `boards/shields/totem/totem_dongle.conf` and `boards/shields/dongle_screen/dongle_screen.conf`. The current shipped defaults are in the shield files:
 
 ```conf
 CONFIG_DONGLE_SCREEN_HORIZONTAL=y
@@ -196,16 +196,16 @@ Full configuration reference:
 | `CONFIG_DONGLE_SCREEN_BRIGHTNESS_DOWN_KEYCODE` | int | 114 | Brightness down keycode (default: F23) |
 | `CONFIG_DONGLE_SCREEN_WPM_ACTIVE` | bool | y | Show WPM widget |
 | `CONFIG_DONGLE_SCREEN_MODIFIER_ACTIVE` | bool | y | Show modifier widget |
-| `CONFIG_DONGLE_SCREEN_LAYER_ACTIVE` | bool | y | Show layer widget |
+| `CONFIG_DONGLE_SCREEN_LAYER_ACTIVE` | bool | n | Show layer widget (module default is `n`; set `y` in `config/totem_dongle.conf` to enable) |
 | `CONFIG_DONGLE_SCREEN_OUTPUT_ACTIVE` | bool | y | Show output widget |
 | `CONFIG_DONGLE_SCREEN_BATTERY_ACTIVE` | bool | y | Show battery widget |
 
 ### Custom background image
 
 1. Export your image as PNG: **280×240** (horizontal) or **240×280** (vertical).
-2. Convert at [lvgl.io/tools/imageconverter](https://lvgl.io/tools/imageconverter): Color format `RGB565`, **v9** (not v8).
-3. Replace `boards/shields/dongle_screen/src/images/background.c` with the generated file, renaming the variable to `dongle_screen_background`.
-4. Add `CONFIG_DONGLE_SCREEN_BACKGROUND_IMAGE=y` to `boards/shields/totem/totem_dongle.conf`.
+2. Convert at [lvgl.io/tools/imageconverter](https://lvgl.io/tools/imageconverter): Color format `RGB565`, Output format `C Array`, check **Swap color bytes**, **v9** (not v8). The placeholder file's own header comment is the authoritative recipe.
+3. Replace `boards/shields/dongle_screen/src/profiles/default/images/background.c` with the generated file, renaming the exported variable to `dongle_screen_background`.
+4. Add `CONFIG_DONGLE_SCREEN_BACKGROUND_IMAGE=y` to `config/totem_dongle.conf`. It overrides the module default of `n` in `boards/shields/dongle_screen/dongle_screen.conf`.
 5. Rebuild and flash the dongle.
 
 ---

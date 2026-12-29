@@ -9,10 +9,9 @@ endchoice
 
 config ZMK_DISPLAY_STATUS_SCREEN_CUSTOM
     select LV_USE_LABEL
-    select LV_USE_IMG
+    select LV_USE_IMAGE
     select LV_USE_CANVAS
     select LV_USE_ANIMIMG 
-    select LV_USE_ANIMATION
     select LV_USE_LINE 
     select LV_FONT_UNSCII_8
     select ZMK_WPM
@@ -122,13 +121,13 @@ config DONGLE_SCREEN_BRIGHTNESS_UP_KEYCODE
     int "Keycode for increasing screen brightness"
     default 115  # KC_F24
     help
-      Keycode that increases the screen brightness (default: F23).
+      Keycode that increases the screen brightness (default: F24).
 
 config DONGLE_SCREEN_BRIGHTNESS_DOWN_KEYCODE
     int "Keycode for decreasing screen brightness"
     default 114  # KC_F23
     help
-      Keycode that decreases the screen brightness (default: F24).
+      Keycode that decreases the screen brightness (default: F23).
 
 config DONGLE_SCREEN_TOGGLE_KEYCODE
     int "Keycode for toggle screen off/on"

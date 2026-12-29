@@ -6,8 +6,10 @@ OUT_DIR  := firmware
 BOOT_LEFT   ?= /Volumes/XIAO-SENSE
 BOOT_RIGHT  ?= /Volumes/XIAO-SENSE
 BOOT_DONGLE ?= /Volumes/XIAO-SENSE
+# settings_reset: one device at a time in bootloader - all three mount the same name
+BOOT_RESET  ?= /Volumes/XIAO-SENSE
 
-.PHONY: help build status download flash-left flash-right flash-dongle
+.PHONY: help build status download flash-reset flash-left flash-right flash-dongle
 
 help:
 	@echo "TOTEM ZMK — dongle workflow"
@@ -18,6 +20,7 @@ help:
 	@echo "  make flash-left     Copy left UF2 to mounted bootloader drive"
 	@echo "  make flash-right    Copy right UF2 to mounted bootloader drive"
 	@echo "  make flash-dongle   Copy dongle UF2 to mounted bootloader drive"
+	@echo "  make flash-reset    Flash settings_reset to whichever device is in bootloader"
 	@echo ""
 	@echo "Keymap:  config/totem.keymap"
 	@echo ""
@@ -63,3 +66,8 @@ flash-dongle:
 	@test -d "$(BOOT_DONGLE)" || (echo "Error: $(BOOT_DONGLE) not mounted. Double-tap reset on dongle first." && exit 1)
 	cp $(OUT_DIR)/totem_dongle/zmk.uf2 "$(BOOT_DONGLE)/zmk.uf2"
 	@echo "✓ Dongle flashed"
+
+flash-reset:
+	@test -d "$(BOOT_RESET)" || (echo "Error: $(BOOT_RESET) not mounted. Double-tap reset on the device first." && exit 1)
+	cp $(OUT_DIR)/settings_reset/zmk.uf2 "$(BOOT_RESET)/zmk.uf2"
+	@echo "✓ settings_reset flashed — double-tap reset again, then flash real firmware"

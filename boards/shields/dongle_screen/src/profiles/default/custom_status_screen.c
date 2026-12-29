@@ -35,7 +35,7 @@ static struct zmk_widget_mod_status mod_widget;
 LOG_MODULE_DECLARE(zmk, CONFIG_ZMK_LOG_LEVEL);
 
 #if CONFIG_DONGLE_SCREEN_BACKGROUND_IMAGE
-extern const lv_img_dsc_t dongle_screen_background;
+extern const lv_image_dsc_t dongle_screen_background;
 #endif
 
 lv_style_t global_style;
@@ -49,8 +49,8 @@ lv_obj_t *zmk_display_status_screen()
     lv_obj_set_style_bg_opa(screen, 255, LV_PART_MAIN);
 
 #if CONFIG_DONGLE_SCREEN_BACKGROUND_IMAGE
-    lv_obj_t *bg = lv_img_create(screen);
-    lv_img_set_src(bg, &dongle_screen_background);
+    lv_obj_t *bg = lv_image_create(screen);
+    lv_image_set_src(bg, &dongle_screen_background);
     lv_obj_align(bg, LV_ALIGN_CENTER, 0, 0);
 #endif
 
