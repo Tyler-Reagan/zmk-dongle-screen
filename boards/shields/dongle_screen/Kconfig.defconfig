@@ -122,13 +122,13 @@ config DONGLE_SCREEN_BRIGHTNESS_UP_KEYCODE
     int "Keycode for increasing screen brightness"
     default 115  # KC_F24
     help
-      Keycode that increases the screen brightness (default: F23).
+      Keycode that increases the screen brightness (default: F24).
 
 config DONGLE_SCREEN_BRIGHTNESS_DOWN_KEYCODE
     int "Keycode for decreasing screen brightness"
     default 114  # KC_F23
     help
-      Keycode that decreases the screen brightness (default: F24).
+      Keycode that decreases the screen brightness (default: F23).
 
 config DONGLE_SCREEN_TOGGLE_KEYCODE
     int "Keycode for toggle screen off/on"
